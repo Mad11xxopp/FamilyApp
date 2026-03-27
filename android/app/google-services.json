@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "432596197248",
+    "project_id": "family-hub-f926d",
+    "storage_bucket": "family-hub-f926d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:432596197248:android:513928fb0d783754bd2b65",
+        "android_client_info": {
+          "package_name": "com.example.untitled1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC7XuQLWaB9Suhx63jXeUaJUU0h9vDGuj0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import '../core/constants.dart';
+import '../l10n/app_localizations.dart';
+import '../widgets/service_scope.dart';
+
+/// Shown once after registration so the user can pick their family role.
+/// The first user in the database is automatically assigned [familyAdmin].
+class RoleSelectionScreen extends StatefulWidget {
+  final String uid;
+  final String? email;
+  final VoidCallback onComplete;
+
+  const RoleSelectionScreen({
+    super.key,
+    required this.uid,
+    this.email,
+    required this.onComplete,
+  });
+
+  @override
+  State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
+}
+
+class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
+  FamilyRole? _selected;
+  bool _saving = false;
+  bool _isFirst = false;
+  bool _checking = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _checkFirstUser();
+  }
+
+  Future<void> _checkFirstUser() async {
+    final locator = ServiceScope.of(context);
+    final first = await locator.roles.isFirstUser();
+    if (mounted) setState(() { _isFirst = first; _checking = false; });
+  }
+
+  Future<void> _confirm() async {
+    final role = _isFirst ? FamilyRole.familyAdmin : _selected;
+    if (role == null) return;
+
+    setState(() => _saving = true);
+    final locator = ServiceScope.of(context);
+
+    await locator.roles.registerMember(
+      uid: widget.uid,
+      name: widget.email?.split('@').first ?? 'User',
+      role: role,
+      email: widget.email,
+    );
+
+    if (!mounted) return;
+    widget.onComplete();
+  }
+
+  static const _roleIcons = <FamilyRole, IconData>{
+    FamilyRole.parent: Icons.person,
+    FamilyRole.caregiver: Icons.volunteer_activism,
+    FamilyRole.child: Icons.child_care,
+  };
+
+  Map<FamilyRole, String> _roleDescriptions(AppLocalizations l) => {
+    FamilyRole.parent: l.fullAccessAllFeatures,
+    FamilyRole.caregiver: l.caregiverDescription,
+    FamilyRole.child: l.childRoleDescription,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
+
+    if (_checking) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.chooseYourRole),
+        backgroundColor: Colors.teal,
+        automaticallyImplyLeading: false,
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _isFirst
+                    ? l.firstMemberMessage
+                    : l.selectYourRole,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+
+              if (_isFirst) ...[
+                _roleTile(
+                  role: FamilyRole.familyAdmin,
+                  icon: Icons.admin_panel_settings,
+                  description: l.adminDescription,
+                  selected: true,
+                  scheme: scheme,
+                ),
+              ] else ...[
+                for (final role in [FamilyRole.parent, FamilyRole.caregiver, FamilyRole.child])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _roleTile(
+                      role: role,
+                      icon: _roleIcons[role]!,
+                      description: _roleDescriptions(l)[role]!,
+                      selected: _selected == role,
+                      scheme: scheme,
+                      onTap: () => setState(() => _selected = role),
+                    ),
+                  ),
+              ],
+
+              const Spacer(),
+
+              SizedBox(
+                height: 50,
+                child: FilledButton(
+                  onPressed: (_isFirst || _selected != null) && !_saving
+                      ? _confirm
+                      : null,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(l.continueButton,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _roleTile({
+    required FamilyRole role,
+    required IconData icon,
+    required String description,
+    required bool selected,
+    required ColorScheme scheme,
+    VoidCallback? onTap,
+  }) {
+    return Card(
+      elevation: selected ? 4 : 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: selected
+            ? BorderSide(color: scheme.primary, width: 2)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor:
+                    selected ? scheme.primary : scheme.surfaceContainerHighest,
+                child: Icon(icon,
+                    color: selected ? scheme.onPrimary : scheme.onSurfaceVariant),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      roleLabels[role]!,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? scheme.primary : scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(description,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        )),
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check_circle, color: scheme.primary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
