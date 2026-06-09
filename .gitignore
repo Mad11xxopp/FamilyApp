@@ -44,7 +44,6 @@ ios/Flutter/GoogleMaps.xcconfig
 
 # Backend
 backend/.env
-backend/config/*.json
 backend/node_modules/
 backend/family_hub.db*
 backend/test-results/
