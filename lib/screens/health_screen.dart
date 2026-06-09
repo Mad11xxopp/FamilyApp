@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import '../models/child.dart';
 import '../services/health_service.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/global_app_bar_actions.dart';
 import '../widgets/health_summary_card.dart';
 import '../widgets/service_scope.dart';
 import 'child_health_detail_screen.dart';
+import 'emergency_contacts_screen.dart';
+import 'emergency_health_card_screen.dart';
 
 /// Lists every child in the family with a compact health summary.
 /// Tapping a child card opens [ChildHealthDetailScreen].
@@ -54,15 +57,29 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
       final data = await _healthService.getChildrenWithHealthRecords(
         familyId: familyId,
       );
-      if (mounted) setState(() { _data = data; _loading = false; _error = null; });
+      if (mounted) {
+        setState(() {
+          _data = data;
+          _loading = false;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       if (isFirstLoad) {
-        setState(() { _error = e.toString(); _loading = false; });
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
       } else {
         setState(() => _loading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.refreshFailed(e.toString())), backgroundColor: Colors.orange),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.refreshFailed(e.toString()),
+            ),
+            backgroundColor: Colors.orange,
+          ),
         );
       }
     }
@@ -74,7 +91,9 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
     if (child.id == null) return;
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => ChildHealthDetailScreen(childId: child.id!)),
+      MaterialPageRoute(
+        builder: (_) => ChildHealthDetailScreen(childId: child.id!),
+      ),
     ).then((_) => _loadData());
   }
 
@@ -86,14 +105,45 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.childHealth),
         backgroundColor: Colors.teal,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Emergency card',
+            icon: const Icon(Icons.emergency),
+            onPressed:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const EmergencyHealthCardScreen(),
+                  ),
+                ),
+          ),
+          IconButton(
+            tooltip: 'Emergency contacts',
+            icon: const Icon(Icons.contact_phone),
+            onPressed:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const EmergencyContactsScreen(),
+                  ),
+                ),
+          ),
+          const GlobalAppBarActions(color: Colors.white),
+        ],
       ),
       body: switch ((_loading, _error, _data)) {
-        (true, _, _)          => const Center(child: CircularProgressIndicator()),
+        (true, _, _) => const Center(child: CircularProgressIndicator()),
         (_, String err, null) => _ErrorView(message: err, onRetry: _loadData),
-        (_, _, null)          => const SizedBox.shrink(),
-        (_, _, final data!)   => data.children.isEmpty
-            ? const _EmptyView()
-            : _ChildList(data: data, onChildTap: _openChildHealth, onRefresh: _loadData),
+        (_, _, null) => const SizedBox.shrink(),
+        (_, _, final data!) =>
+          data.children.isEmpty
+              ? const _EmptyView()
+              : _ChildList(
+                data: data,
+                onChildTap: _openChildHealth,
+                onRefresh: _loadData,
+              ),
       },
     );
   }
@@ -108,7 +158,11 @@ class _ChildList extends StatelessWidget {
   final ValueChanged<Child> onChildTap;
   final Future<void> Function() onRefresh;
 
-  const _ChildList({required this.data, required this.onChildTap, required this.onRefresh});
+  const _ChildList({
+    required this.data,
+    required this.onChildTap,
+    required this.onRefresh,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +174,8 @@ class _ChildList extends StatelessWidget {
         itemBuilder: (_, index) {
           if (index == 0) return _SummaryBanner(data: data);
           final child = data.children[index - 1];
-          final summary = data.summaries[child.id] ?? const ChildHealthSummary();
+          final summary =
+              data.summaries[child.id] ?? const ChildHealthSummary();
           return HealthSummaryCard(
             child: child,
             summary: summary,
@@ -156,7 +211,11 @@ class _SummaryBanner extends StatelessWidget {
                 children: [
                   const Text(
                     'Family Health Overview',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -185,7 +244,10 @@ class _EmptyView extends StatelessWidget {
         children: [
           Icon(Icons.child_care, size: 64, color: Colors.teal[200]),
           const SizedBox(height: 12),
-          Text('No children registered yet.', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'No children registered yet.',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 4),
           const Text(
             'Add a child from the Home screen to get started.',
@@ -210,11 +272,18 @@ class _ErrorView extends StatelessWidget {
         children: [
           const Icon(Icons.error_outline, size: 48, color: Colors.red),
           const SizedBox(height: 12),
-          Text(AppLocalizations.of(context)!.failedToLoadHealth, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            AppLocalizations.of(context)!.failedToLoadHealth,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           Text(message, style: const TextStyle(color: Colors.grey)),
           const SizedBox(height: 16),
-          ElevatedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(AppLocalizations.of(context)!.retry)),
+          ElevatedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: Text(AppLocalizations.of(context)!.retry),
+          ),
         ],
       ),
     );

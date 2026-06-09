@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../models/child.dart';
 import '../models/health_record.dart';
 import '../services/health_service.dart';
 import '../l10n/app_localizations.dart';
@@ -81,20 +80,39 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
 
   Future<void> _loadData() async {
     if (_data == null) {
-      setState(() { _loading = true; _error = null; });
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
     }
     try {
       final data = await _healthService.loadChildHealth(widget.childId);
-      if (mounted) setState(() { _data = data; _loading = false; _error = null; });
+      if (mounted) {
+        setState(() {
+          _data = data;
+          _loading = false;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) {
         if (_data != null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context)!.refreshFailed(e.toString())), backgroundColor: Colors.orange),
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context)!.refreshFailed(e.toString()),
+              ),
+              backgroundColor: Colors.orange,
+            ),
           );
-          setState(() { _loading = false; });
+          setState(() {
+            _loading = false;
+          });
         } else {
-          setState(() { _error = e.toString(); _loading = false; });
+          setState(() {
+            _error = e.toString();
+            _loading = false;
+          });
         }
       }
     }
@@ -111,45 +129,46 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${l.add} ${tabLabels[tabIndex]}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: InputDecoration(
-                labelText: l.title,
-                border: const OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.sentences,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text('${l.add} ${tabLabels[tabIndex]}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: InputDecoration(
+                    labelText: l.title,
+                    border: const OutlineInputBorder(),
+                  ),
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descCtrl,
+                  decoration: InputDecoration(
+                    labelText: l.detailsOptional,
+                    border: const OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: descCtrl,
-              decoration: InputDecoration(
-                labelText: l.detailsOptional,
-                border: const OutlineInputBorder(),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l.cancel),
               ),
-              maxLines: 3,
-              textCapitalization: TextCapitalization.sentences,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l.cancel),
+              ElevatedButton(
+                onPressed: () {
+                  if (titleCtrl.text.trim().isEmpty) return;
+                  Navigator.pop(ctx, true);
+                },
+                child: Text(l.save),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (titleCtrl.text.trim().isEmpty) return;
-              Navigator.pop(ctx, true);
-            },
-            child: Text(l.save),
-          ),
-        ],
-      ),
     );
 
     if (confirmed != true) return;
@@ -159,9 +178,11 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
       type: type,
       title: titleCtrl.text.trim(),
       description: descCtrl.text.trim(),
-      date: (type == HealthRecordType.vaccination || type == HealthRecordType.doctorNote)
-          ? DateTime.now()
-          : null,
+      date:
+          (type == HealthRecordType.vaccination ||
+                  type == HealthRecordType.doctorNote)
+              ? DateTime.now()
+              : null,
     );
 
     // Optimistic update.
@@ -187,7 +208,10 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
           title: Text(l.deleteRecord),
           content: Text(l.deleteRecordConfirm(record.title)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.cancel),
+            ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
               child: Text(l.delete, style: const TextStyle(color: Colors.red)),
@@ -264,19 +288,28 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
             return false;
           },
           child: Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             elevation: 2,
             child: ListTile(
               leading: CircleAvatar(
                 backgroundColor: color.withAlpha(40),
                 child: Icon(_tabIcons[tabIndex], color: color, size: 22),
               ),
-              title: Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(
+                r.title,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (r.description.isNotEmpty)
-                    Text(r.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(
+                      r.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   if (r.date != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -314,19 +347,20 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
           controller: _tabCtrl,
           isScrollable: true,
           indicatorColor: Colors.white,
-          tabs: List.generate(_tabs.length, (i) => Tab(
-            icon: Icon(_tabIcons[i], size: 20),
-            text: tabLabels[i],
-          )),
+          tabs: List.generate(
+            _tabs.length,
+            (i) => Tab(icon: Icon(_tabIcons[i], size: 20), text: tabLabels[i]),
+          ),
         ),
       ),
-      floatingActionButton: (_data != null)
-          ? FloatingActionButton(
-              backgroundColor: Colors.teal,
-              onPressed: () => _showAddDialog(_tabs[_tabCtrl.index]),
-              child: const Icon(Icons.add),
-            )
-          : null,
+      floatingActionButton:
+          (_data != null)
+              ? FloatingActionButton(
+                backgroundColor: Colors.teal,
+                onPressed: () => _showAddDialog(_tabs[_tabCtrl.index]),
+                child: const Icon(Icons.add),
+              )
+              : null,
       body: _buildBody(),
     );
   }
@@ -344,8 +378,10 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
           children: [
             const Icon(Icons.error_outline, size: 48, color: Colors.red),
             const SizedBox(height: 12),
-            Text(l.failedToLoadHealth,
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              l.failedToLoadHealth,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(_error!, style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 16),
@@ -380,7 +416,10 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
                   children: [
                     Text(
                       data.child.name,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Text(
                       l.ageGender(data.child.age, data.child.gender),
@@ -389,7 +428,10 @@ class _ChildHealthScreenState extends State<ChildHealthScreen>
                     const SizedBox(height: 6),
                     Text(
                       l.healthRecordsCount(data.records.length),
-                      style: TextStyle(color: Colors.teal[700], fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        color: Colors.teal[700],
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),

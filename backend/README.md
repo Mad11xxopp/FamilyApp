@@ -5,8 +5,9 @@ Node.js + Express REST API for the Family Hub Large Family Support Platform.
 ## Tech Stack
 - **Runtime:** Node.js
 - **Framework:** Express
-- **Database:** SQLite (via better-sqlite3)
+- **Database:** SQLite for local/prototype (via better-sqlite3); PostgreSQL production schema in `migrations/postgres`
 - **Auth:** JWT (jsonwebtoken) + bcryptjs
+- **Scope:** all protected data is scoped by `family_id`
 
 ## Quick Start
 
@@ -26,10 +27,21 @@ The server will start at `http://localhost:3000`.
 
 | Method | Endpoint       | Body                                        | Description     |
 |--------|----------------|---------------------------------------------|-----------------|
-| POST   | /auth/signup   | `{ email, password, name, role? }`          | Register user   |
+| POST   | /auth/signup   | `{ email, password, name, firstName?, lastName?, birthYear?, phone?, role?, family_code?, family_name? }` | Register user and create/join family |
 | POST   | /auth/login    | `{ email, password }`                       | Login user      |
+| POST   | /auth/firebase-link | Firebase Bearer token + `{ name, firstName?, lastName?, birthYear?, phone?, role?, familyCode?, familyName? }` | Link Firebase Auth user to backend family scope |
+
+### Logistics (token required)
+
+| Method | Endpoint | Body | Description |
+|--------|----------|------|-------------|
+| POST | /logistics/route-plan | `{ parentLocation?, availableParents, stops, departureTime?, useMockMatrix? }` | Pick best parent, optimize stop order, validate deadlines, return offline emergency card |
+
+Set `GOOGLE_MAPS_API_KEY` on the backend only. If it is missing or Maps is unavailable, route planning falls back to deterministic mock travel times for offline development.
 
 **Roles:** `Parent`, `Child`, `Caregiver`, `Admin` (default: `Parent`)
+
+Signup and login responses include `family_id`, `family_code`, and `family_name`. The JWT also carries `family_id`, and protected routes reject tokens without a family scope.
 
 ### Schedule (token required)
 
@@ -64,6 +76,40 @@ The server will start at `http://localhost:3000`.
 | DELETE | /health/:id    | —                                                              | Delete record     |
 
 **Record types:** `medication`, `illness`, `appointment`, `note`
+
+### Family Logistics and Safety (token required)
+
+| Method | Endpoint                | Description                                |
+|--------|-------------------------|--------------------------------------------|
+| GET/POST/PUT/DELETE | /pickup-routes        | Child pickup/dropoff routes                |
+| GET/POST/PUT/DELETE | /emergency-contacts   | Emergency contacts and authorized pickup   |
+| GET/POST/PUT/DELETE | /allowance-limits     | Spending limits per child                  |
+| GET/POST/DELETE     | /health-backups       | Encrypted health backups; ciphertext only  |
+| GET/POST/PUT/DELETE | /documents            | Family document metadata and storage paths |
+| GET/POST/PUT/DELETE | /notifications        | Push-ready reminders                       |
+| POST                | /notifications/tokens | Register FCM device token                  |
+| GET                 | /notifications/due    | Reminders due by timestamp                 |
+| GET/POST            | /audit-log            | Append-only parent action journal          |
+
+### Secure Sync API (token required)
+
+| Method | Endpoint      | Body / Query                                      | Description                         |
+|--------|---------------|----------------------------------------------------|-------------------------------------|
+| POST   | /sync/push    | `{ device_id?, changes: [{ module, operation, local_id?, remote_id?, payload }] }` | Push offline changes |
+| GET    | /sync/pull    | `?since=<iso-date>&limit=500`                     | Pull family-scoped remote changes   |
+| GET    | /sync/status  | —                                                  | Sync counts and latest server time  |
+
+Supported sync modules: `schedule`, `budget`, `health`, `chores`, `allowance`, `allowance_limits`, `pickup_routes`, `emergency_contacts`, `audit_log`, `health_backup`, `documents`, `notifications`.
+
+### PostgreSQL Production Schema
+
+SQLite is kept for local/offline prototype development. For production, create a PostgreSQL database and apply:
+
+```bash
+psql "$DATABASE_URL" -f backend/migrations/postgres/001_family_scope_schema.sql
+```
+
+The schema includes `family_id`, role membership, append-only `audit_log`, allowance limits, encrypted health backups, and a generic `sync_items` table.
 
 ## Authentication
 

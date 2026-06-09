@@ -33,7 +33,9 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
     }
 
     final family = await locator.familyService.getFamilyById(member.familyId!);
-    final members = await locator.familyService.getFamilyMembers(member.familyId!);
+    final members = await locator.familyService.getFamilyMembers(
+      member.familyId!,
+    );
 
     if (mounted) {
       setState(() {
@@ -54,30 +56,37 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
 
     if (_family == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('My Family'), backgroundColor: Colors.teal),
+        appBar: AppBar(
+          title: const Text('My Family'),
+          backgroundColor: Colors.teal,
+        ),
         body: const Center(child: Text('You are not part of a family yet.')),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_family!.name),
-        backgroundColor: Colors.teal,
-      ),
+      appBar: AppBar(title: Text(_family!.name), backgroundColor: Colors.teal),
       body: RefreshIndicator(
-        onRefresh: () async { await _load(); },
+        onRefresh: () async {
+          await _load();
+        },
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             // Family code card
             Card(
               color: scheme.primaryContainer,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
-                    const Text('Family Invite Code', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const Text(
+                      'Family Invite Code',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -94,7 +103,9 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
                         const SizedBox(width: 12),
                         IconButton(
                           onPressed: () {
-                            Clipboard.setData(ClipboardData(text: _family!.familyCode));
+                            Clipboard.setData(
+                              ClipboardData(text: _family!.familyCode),
+                            );
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Code copied')),
                             );
@@ -106,7 +117,10 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'Share this code to invite new members',
-                      style: TextStyle(color: scheme.onPrimaryContainer.withAlpha(180), fontSize: 13),
+                      style: TextStyle(
+                        color: scheme.onPrimaryContainer.withAlpha(180),
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -116,27 +130,44 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
             // Members heading
             Text(
               'Family Members (${_members.length})',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             // Member list
-            ..._members.map((m) => Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: _roleColor(m.role),
-                      child: Icon(_roleIcon(m.role), color: Colors.white, size: 20),
+            ..._members.map(
+              (m) => Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: _roleColor(m.role),
+                    child: Icon(
+                      _roleIcon(m.role),
+                      color: Colors.white,
+                      size: 20,
                     ),
-                    title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(roleLabels[m.role] ?? m.role.name),
-                    trailing: m.uid == _family!.createdBy
-                        ? Chip(
-                            label: const Text('Admin', style: TextStyle(fontSize: 11)),
+                  ),
+                  title: Text(
+                    m.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(roleLabels[m.role] ?? m.role.name),
+                  trailing:
+                      m.uid == _family!.createdBy
+                          ? Chip(
+                            label: const Text(
+                              'Admin',
+                              style: TextStyle(fontSize: 11),
+                            ),
                             backgroundColor: Colors.amber[100],
                           )
-                        : null,
-                  ),
-                )),
+                          : null,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -153,6 +184,8 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
         return Colors.orange;
       case FamilyRole.child:
         return Colors.blue;
+      case FamilyRole.doctor:
+        return Colors.red;
     }
   }
 
@@ -166,6 +199,8 @@ class _FamilyDashboardScreenState extends State<FamilyDashboardScreen> {
         return Icons.volunteer_activism;
       case FamilyRole.child:
         return Icons.child_care;
+      case FamilyRole.doctor:
+        return Icons.medical_services_outlined;
     }
   }
 }

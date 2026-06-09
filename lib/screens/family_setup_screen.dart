@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../core/constants.dart';
-import '../widgets/service_scope.dart';
 import 'create_family_screen.dart';
 import 'join_family_screen.dart';
 
@@ -42,8 +41,8 @@ class FamilySetupScreen extends StatelessWidget {
               Text(
                 'Welcome, $userName!',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
@@ -63,13 +62,14 @@ class FamilySetupScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => ServiceScope(
-                        locator: ServiceScope.of(context),
-                        child: CreateFamilyScreen(uid: uid, onComplete: () {
-                          Navigator.pop(context);
-                          onComplete();
-                        }),
-                      ),
+                      builder:
+                          (routeContext) => CreateFamilyScreen(
+                            uid: uid,
+                            onComplete: () {
+                              Navigator.pop(routeContext);
+                              onComplete();
+                            },
+                          ),
                     ),
                   );
                 },
@@ -85,18 +85,16 @@ class FamilySetupScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => ServiceScope(
-                        locator: ServiceScope.of(context),
-                        child: JoinFamilyScreen(
-                          uid: uid,
-                          userName: userName,
-                          role: role,
-                          onComplete: () {
-                            Navigator.pop(context);
-                            onComplete();
-                          },
-                        ),
-                      ),
+                      builder:
+                          (routeContext) => JoinFamilyScreen(
+                            uid: uid,
+                            userName: userName,
+                            role: role,
+                            onComplete: () {
+                              Navigator.pop(routeContext);
+                              onComplete();
+                            },
+                          ),
                     ),
                   );
                 },
@@ -146,9 +144,18 @@ class _OptionCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
                   ],
                 ),
               ),

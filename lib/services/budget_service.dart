@@ -3,6 +3,7 @@ import '../models/expense.dart';
 import '../repositories/budget_entry_repository.dart';
 import '../repositories/expense_repository.dart';
 import '../repositories/goal_repository.dart';
+import 'role_service.dart';
 
 /// Business-logic layer for the household budget module.
 ///
@@ -13,22 +14,29 @@ class BudgetService {
   final ExpenseRepository _expenseRepo;
   final GoalRepository _goalRepo;
   final BudgetEntryRepository _budgetEntryRepo;
+  final RoleService? _roles;
 
   static const List<String> defaultCategories = [
-    'Food',
-    'Transport',
-    'Entertainment',
-    'Education',
-    'Medical',
+    'school',
+    'medicine',
+    'food',
+    'transport',
+    'activities/clubs',
+    'other',
   ];
 
-  BudgetService(this._expenseRepo, this._goalRepo, this._budgetEntryRepo);
+  BudgetService(
+    this._expenseRepo,
+    this._goalRepo,
+    this._budgetEntryRepo, {
+    RoleService? roles,
+  }) : _roles = roles;
 
   // ---------------------------------------------------------------------------
   // Monthly budget limit (in-memory; ready to persist in a settings table)
   // ---------------------------------------------------------------------------
 
-  double _monthlyBudgetLimit = 500000;
+  double _monthlyBudgetLimit = 0;
 
   double get monthlyBudgetLimit => _monthlyBudgetLimit;
 
@@ -40,32 +48,25 @@ class BudgetService {
   // Budget entries (allocations)
   // ---------------------------------------------------------------------------
 
-  Future<List<BudgetEntry>> loadBudgetEntries() => _budgetEntryRepo.getAll();
+  Future<List<BudgetEntry>> loadBudgetEntries() async {
+    final familyId = _roles?.currentMember?.familyId;
+    if (familyId == null) return _budgetEntryRepo.getAll();
+    return _budgetEntryRepo.getByFamilyId(familyId);
+  }
 
-  Future<double> totalAllocated() => _budgetEntryRepo.totalAllocated();
+  Future<double> totalAllocated() {
+    final familyId = _roles?.currentMember?.familyId;
+    if (familyId == null) return _budgetEntryRepo.totalAllocated();
+    return _budgetEntryRepo.totalAllocatedForFamily(familyId);
+  }
 
   Future<void> addBudgetEntry(BudgetEntry entry) =>
-      _budgetEntryRepo.add(entry).then((_) {});
+      _budgetEntryRepo.add(_withFamilyBudgetEntry(entry)).then((_) {});
 
   Future<void> updateBudgetEntry(BudgetEntry entry) =>
-      _budgetEntryRepo.update(entry);
+      _budgetEntryRepo.update(_withFamilyBudgetEntry(entry));
 
   Future<void> deleteBudgetEntry(int id) => _budgetEntryRepo.delete(id);
-
-  Future<void> seedDefaultBudgetEntries() async {
-    final existing = await _budgetEntryRepo.getAll();
-    if (existing.isNotEmpty) return;
-    await _budgetEntryRepo.add(
-        BudgetEntry(title: 'Groceries & Dining', category: 'Food', allocatedAmount: 150000));
-    await _budgetEntryRepo.add(
-        BudgetEntry(title: 'Commute & Fuel', category: 'Transport', allocatedAmount: 80000));
-    await _budgetEntryRepo.add(
-        BudgetEntry(title: 'Leisure', category: 'Entertainment', allocatedAmount: 70000));
-    await _budgetEntryRepo.add(
-        BudgetEntry(title: 'Tuition & Books', category: 'Education', allocatedAmount: 120000));
-    await _budgetEntryRepo.add(
-        BudgetEntry(title: 'Health & Pharmacy', category: 'Medical', allocatedAmount: 80000));
-  }
 
   // ---------------------------------------------------------------------------
   // Expenses
@@ -76,7 +77,8 @@ class BudgetService {
   Future<List<Expense>> loadExpensesByCategory(String category) =>
       _expenseRepo.getByCategory(category);
 
-  Future<void> addExpense(Expense expense) => _expenseRepo.add(expense).then((_) {});
+  Future<void> addExpense(Expense expense) =>
+      _expenseRepo.add(_withFamily(expense)).then((_) {});
 
   Future<void> updateExpense(Expense expense) => _expenseRepo.update(expense);
 
@@ -111,46 +113,42 @@ class BudgetService {
     return calculateTotalExpenses(expenses) / allocated;
   }
 
-  Future<void> seedDefaultExpenses() async {
-    final existing = await _expenseRepo.getAll();
-    if (existing.isNotEmpty) return;
-    await _expenseRepo.add(Expense(name: 'Lunch', category: 'Food', amount: 1500));
-    await _expenseRepo.add(Expense(name: 'Bus', category: 'Transport', amount: 800));
-    await _expenseRepo.add(Expense(name: 'Movie', category: 'Entertainment', amount: 1200));
-  }
-
   // ---------------------------------------------------------------------------
   // Goals
   // ---------------------------------------------------------------------------
 
-  Future<List<Goal>> loadGoals() => _goalRepo.getAll();
+  Future<List<Goal>> loadGoals() async {
+    final familyId = _roles?.currentMember?.familyId;
+    if (familyId == null) return _goalRepo.getAll();
+    return _goalRepo.getByFamilyId(familyId);
+  }
 
-  Future<void> addGoal(Goal goal) => _goalRepo.add(goal).then((_) {});
+  Future<void> addGoal(Goal goal) =>
+      _goalRepo.add(_withFamilyGoal(goal)).then((_) {});
 
-  Future<void> updateGoal(Goal goal) => _goalRepo.update(goal);
+  Future<void> updateGoal(Goal goal) => _goalRepo.update(_withFamilyGoal(goal));
 
   Future<void> deleteGoal(int id) => _goalRepo.delete(id);
-
-  Future<void> seedDefaultGoals() async {
-    final existing = await _goalRepo.getAll();
-    if (existing.isNotEmpty) return;
-    await _goalRepo.add(Goal(name: 'Vacation', target: 500000, saved: 120000));
-    await _goalRepo.add(Goal(name: 'New Laptop', target: 300000, saved: 80000));
-  }
 
   // ---------------------------------------------------------------------------
   // Combined load
   // ---------------------------------------------------------------------------
 
-  /// Loads all budget data in one call. Seeds defaults on first launch.
+  /// Loads all budget data in one call. No demo money is seeded.
   Future<BudgetData> loadAll() async {
-    await seedDefaultExpenses();
-    await seedDefaultGoals();
-    await seedDefaultBudgetEntries();
-
-    final expenses = await loadExpenses();
-    final goals = await loadGoals();
-    final budgetEntries = await loadBudgetEntries();
+    final familyId = _roles?.currentMember?.familyId;
+    final expenses =
+        familyId == null
+            ? await loadExpenses()
+            : await _expenseRepo.getByFamilyId(familyId);
+    final goals =
+        familyId == null
+            ? await _goalRepo.getAll()
+            : await _goalRepo.getByFamilyId(familyId);
+    final budgetEntries =
+        familyId == null
+            ? await _budgetEntryRepo.getAll()
+            : await _budgetEntryRepo.getByFamilyId(familyId);
 
     final pendingCount = await _expenseRepo.pendingCount();
 
@@ -161,6 +159,24 @@ class BudgetService {
       monthlyBudgetLimit: _monthlyBudgetLimit,
       pendingSyncCount: pendingCount,
     );
+  }
+
+  Expense _withFamily(Expense expense) {
+    final familyId = _roles?.currentMember?.familyId;
+    if (familyId == null || expense.familyId != null) return expense;
+    return expense.copyWith(familyId: familyId);
+  }
+
+  BudgetEntry _withFamilyBudgetEntry(BudgetEntry entry) {
+    final familyId = _roles?.currentMember?.familyId;
+    if (familyId == null || entry.familyId != null) return entry;
+    return entry.copyWith(familyId: familyId);
+  }
+
+  Goal _withFamilyGoal(Goal goal) {
+    final familyId = _roles?.currentMember?.familyId;
+    if (familyId == null || goal.familyId != null) return goal;
+    return goal.copyWith(familyId: familyId);
   }
 }
 
@@ -186,21 +202,21 @@ class BudgetData {
     List<BudgetEntry>? budgetEntries,
     double? monthlyBudgetLimit,
     int? pendingSyncCount,
-  }) =>
-      BudgetData(
-        expenses: expenses ?? this.expenses,
-        goals: goals ?? this.goals,
-        budgetEntries: budgetEntries ?? this.budgetEntries,
-        monthlyBudgetLimit: monthlyBudgetLimit ?? this.monthlyBudgetLimit,
-        pendingSyncCount: pendingSyncCount ?? this.pendingSyncCount,
-      );
+  }) => BudgetData(
+    expenses: expenses ?? this.expenses,
+    goals: goals ?? this.goals,
+    budgetEntries: budgetEntries ?? this.budgetEntries,
+    monthlyBudgetLimit: monthlyBudgetLimit ?? this.monthlyBudgetLimit,
+    pendingSyncCount: pendingSyncCount ?? this.pendingSyncCount,
+  );
 
   double get totalExpenses => expenses.fold(0, (sum, e) => sum + e.amount);
 
   double get totalAllocated =>
       budgetEntries.fold(0, (sum, e) => sum + e.allocatedAmount);
 
-  double get budgetUsage => totalAllocated == 0 ? 0 : totalExpenses / totalAllocated;
+  double get budgetUsage =>
+      totalAllocated == 0 ? 0 : totalExpenses / totalAllocated;
 
   Map<String, double> get expensesByCategory {
     final map = <String, double>{};

@@ -29,12 +29,22 @@ class AddEditHealthRecordScreen extends StatefulWidget {
   /// When non-null the form opens in **edit** mode with values pre-filled.
   final HealthRecord? existing;
 
+  /// Initial category for add mode.
+  final HealthRecordType? initialType;
+
+  /// Used by doctor-only flows that save through backend doctor endpoints.
+  final bool allowWithoutLocalPermission;
+
   const AddEditHealthRecordScreen({
     super.key,
     this.childId,
     this.existing,
-  }) : assert(childId != null || existing != null,
-            'Provide childId (add) or existing record (edit).');
+    this.initialType,
+    this.allowWithoutLocalPermission = false,
+  }) : assert(
+         childId != null || existing != null,
+         'Provide childId (add) or existing record (edit).',
+       );
 
   bool get isEdit => existing != null;
 
@@ -128,7 +138,7 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _selectedType = e?.type ?? HealthRecordType.allergy;
+    _selectedType = e?.type ?? widget.initialType ?? HealthRecordType.allergy;
     _titleCtrl = TextEditingController(text: e?.title ?? '');
     _selectedDate = e?.date;
 
@@ -164,11 +174,13 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
     super.didChangeDependencies();
     if (!_permissionChecked) {
       _permissionChecked = true;
+      if (widget.allowWithoutLocalPermission) return;
       final roles = ServiceScope.of(context).roles;
       // Add mode requires editHealth; edit mode requires at least updateHealth.
-      final allowed = widget.isEdit
-          ? roles.can(Permission.updateHealth)
-          : roles.can(Permission.editHealth);
+      final allowed =
+          widget.isEdit
+              ? roles.can(Permission.updateHealth)
+              : roles.can(Permission.editHealth);
       if (!allowed) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
@@ -206,9 +218,11 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
     if ((_isVaccination || _isDoctorNote) && _selectedDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_isVaccination
-              ? AppLocalizations.of(context)!.pickVaccineDateRequired
-              : AppLocalizations.of(context)!.pickVisitDateRequired),
+          content: Text(
+            _isVaccination
+                ? AppLocalizations.of(context)!.pickVaccineDateRequired
+                : AppLocalizations.of(context)!.pickVisitDateRequired,
+          ),
           backgroundColor: Colors.orange,
         ),
       );
@@ -218,13 +232,14 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
     final now = DateTime.now();
 
     // Build description — for medications, encode structured fields.
-    final description = _isMedication
-        ? MedicationInfo.encode(
-            _dosageCtrl.text.trim(),
-            _frequencyCtrl.text.trim(),
-            _medNotesCtrl.text.trim(),
-          )
-        : _descCtrl.text.trim();
+    final description =
+        _isMedication
+            ? MedicationInfo.encode(
+              _dosageCtrl.text.trim(),
+              _frequencyCtrl.text.trim(),
+              _medNotesCtrl.text.trim(),
+            )
+            : _descCtrl.text.trim();
 
     if (widget.isEdit) {
       final updated = widget.existing!.copyWith(
@@ -267,10 +282,9 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
               // ── Type selector ──────────────────────────────────────────────────────
               Text(
                 l.category,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 10),
               _buildTypeChips(),
@@ -281,13 +295,14 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
                 controller: _titleCtrl,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  labelText: _isVaccination
-                      ? l.vaccineName
-                      : _isMedication
+                  labelText:
+                      _isVaccination
+                          ? l.vaccineName
+                          : _isMedication
                           ? l.medicationName
                           : _isDoctorNote
-                              ? l.visitTitle
-                              : l.titleLabel,
+                          ? l.visitTitle
+                          : l.titleLabel,
                   hintText: _titleHints(l)[_selectedType],
                   prefixIcon: Icon(
                     _typeIcons[_selectedType],
@@ -302,10 +317,10 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
                     return _isVaccination
                         ? l.pleaseEnterVaccineName
                         : _isMedication
-                            ? l.pleaseEnterMedicationName
-                            : _isDoctorNote
-                                ? l.pleaseEnterVisitTitle
-                                : l.pleaseEnterATitle;
+                        ? l.pleaseEnterMedicationName
+                        : _isDoctorNote
+                        ? l.pleaseEnterVisitTitle
+                        : l.pleaseEnterATitle;
                   }
                   return null;
                 },
@@ -313,7 +328,8 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
               const SizedBox(height: 20),
 
               // ── Date picker (shown for vaccinations & doctor notes) ────
-              if (_usesDate) ...[                _buildDateField(),
+              if (_usesDate) ...[
+                _buildDateField(),
                 if (_isVaccination && _selectedDate == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6, left: 4),
@@ -343,9 +359,10 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
                   textCapitalization: TextCapitalization.sentences,
                   maxLines: 4,
                   decoration: InputDecoration(
-                    labelText: _isVaccination
-                        ? l.notes
-                        : _isDoctorNote
+                    labelText:
+                        _isVaccination
+                            ? l.notes
+                            : _isDoctorNote
                             ? l.visitNotes
                             : l.detailsLabel,
                     hintText: _descHints(l)[_selectedType],
@@ -398,32 +415,34 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: HealthRecordType.values.map((type) {
-        final selected = _selectedType == type;
-        final color = _typeColors[type]!;
-        final locked = widget.isEdit;
+      children:
+          HealthRecordType.values.map((type) {
+            final selected = _selectedType == type;
+            final color = _typeColors[type]!;
+            final locked = widget.isEdit;
 
-        return ChoiceChip(
-          avatar: Icon(
-            _typeIcons[type],
-            size: 18,
-            color: selected ? Colors.white : color,
-          ),
-          label: Text(labels[type]!),
-          selected: selected,
-          selectedColor: color,
-          backgroundColor: color.withAlpha(25),
-          labelStyle: TextStyle(
-            color: selected ? Colors.white : color,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-          ),
-          onSelected: locked
-              ? null
-              : (val) {
-                  if (val) setState(() => _selectedType = type);
-                },
-        );
-      }).toList(),
+            return ChoiceChip(
+              avatar: Icon(
+                _typeIcons[type],
+                size: 18,
+                color: selected ? Colors.white : color,
+              ),
+              label: Text(labels[type]!),
+              selected: selected,
+              selectedColor: color,
+              backgroundColor: color.withAlpha(25),
+              labelStyle: TextStyle(
+                color: selected ? Colors.white : color,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+              ),
+              onSelected:
+                  locked
+                      ? null
+                      : (val) {
+                        if (val) setState(() => _selectedType = type);
+                      },
+            );
+          }).toList(),
     );
   }
 
@@ -437,15 +456,11 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: l.date,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           suffixIcon: const Icon(Icons.calendar_today),
         ),
         child: Text(
-          _selectedDate != null
-              ? _formatDate(_selectedDate!)
-              : l.tapToPickDate,
+          _selectedDate != null ? _formatDate(_selectedDate!) : l.tapToPickDate,
           style: TextStyle(
             color: _selectedDate != null ? null : Colors.grey[500],
             fontSize: 15,
@@ -483,29 +498,27 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
           labelText: l.dosage,
           hintText: l.dosageHint,
           prefixIcon: Icon(Icons.science_outlined, color: Colors.blue[400]),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       const SizedBox(height: 16),
 
       // Frequency — dropdown-style with autocomplete feel
       DropdownButtonFormField<String>(
-        value: _frequencyOptions.contains(_frequencyCtrl.text)
-            ? _frequencyCtrl.text
-            : (_frequencyCtrl.text.isNotEmpty ? null : null),
+        initialValue:
+            _frequencyOptions.contains(_frequencyCtrl.text)
+                ? _frequencyCtrl.text
+                : (_frequencyCtrl.text.isNotEmpty ? null : null),
         decoration: InputDecoration(
           labelText: l.frequency,
           hintText: l.howOften,
           prefixIcon: Icon(Icons.schedule, color: Colors.blue[400]),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        items: _frequencyOptions
-            .map((f) => DropdownMenuItem(value: f, child: Text(f)))
-            .toList(),
+        items:
+            _frequencyOptions
+                .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                .toList(),
         onChanged: (v) {
           if (v != null) _frequencyCtrl.text = v;
         },
@@ -519,9 +532,7 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
           decoration: InputDecoration(
             labelText: l.customFrequency,
             prefixIcon: Icon(Icons.edit, color: Colors.blue[400]),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ],
@@ -536,9 +547,7 @@ class _AddEditHealthRecordScreenState extends State<AddEditHealthRecordScreen> {
           labelText: l.additionalNotes,
           hintText: l.prescriberHint,
           alignLabelWithHint: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       const SizedBox(height: 4),

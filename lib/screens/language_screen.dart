@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
 import '../settings_notifier.dart';
 
@@ -30,12 +31,14 @@ class LanguageScreen extends StatelessWidget {
               final lang = _languages[index];
               final selected =
                   lang.locale.languageCode == currentLocale.languageCode;
-              return RadioListTile<String>(
+
+              return ListTile(
                 title: Text(lang.label),
-                value: lang.locale.languageCode,
-                groupValue: currentLocale.languageCode,
-                activeColor: Colors.teal,
-                onChanged: (_) => setLocale(lang.locale),
+                trailing:
+                    selected
+                        ? const Icon(Icons.check_circle, color: Colors.teal)
+                        : const Icon(Icons.circle_outlined),
+                onTap: () => setLocale(lang.locale),
               );
             },
           );
@@ -48,5 +51,6 @@ class LanguageScreen extends StatelessWidget {
 class _LangOption {
   final String label;
   final Locale locale;
+
   const _LangOption(this.label, this.locale);
 }

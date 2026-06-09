@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../l10n/app_localizations.dart';
+import 'doctor_registration_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -95,13 +96,15 @@ class _LoginScreenState extends State<LoginScreen> {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context)!.resetPasswordSent(email))),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.resetPasswordSent(email)),
+        ),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_prettyError(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_prettyError(e))));
     }
   }
 
@@ -115,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              scheme.primary.withOpacity(0.12),
+              scheme.primary.withValues(alpha: 0.12),
               scheme.surface,
               scheme.surface,
             ],
@@ -139,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           width: 72,
                           height: 72,
                           decoration: BoxDecoration(
-                            color: scheme.primary.withOpacity(0.15),
+                            color: scheme.primary.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
@@ -213,14 +216,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               autofillHints: const [AutofillHints.password],
                               decoration: InputDecoration(
                                 labelText: l.password,
-                                prefixIcon:
-                                const Icon(Icons.lock_outline_rounded),
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                ),
                                 border: const OutlineInputBorder(),
                                 suffixIcon: IconButton(
                                   tooltip:
-                                  obscure ? l.showPassword : l.hidePassword,
-                                  onPressed: () =>
-                                      setState(() => obscure = !obscure),
+                                      obscure ? l.showPassword : l.hidePassword,
+                                  onPressed:
+                                      () => setState(() => obscure = !obscure),
                                   icon: Icon(
                                     obscure
                                         ? Icons.visibility_outlined
@@ -247,13 +251,17 @@ class _LoginScreenState extends State<LoginScreen> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: scheme.errorContainer.withOpacity(0.5),
+                                  color: scheme.errorContainer.withValues(
+                                    alpha: 0.5,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(Icons.error_outline,
-                                        color: scheme.error),
+                                    Icon(
+                                      Icons.error_outline,
+                                      color: scheme.error,
+                                    ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
@@ -276,22 +284,23 @@ class _LoginScreenState extends State<LoginScreen> {
                               height: 50,
                               child: FilledButton(
                                 onPressed: isLoading ? null : signIn,
-                                child: isLoading
-                                    ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
-                                  ),
-                                )
-                                    : const Text(
-                                  'Sign In',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                                child:
+                                    isLoading
+                                        ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                        : const Text(
+                                          'Sign In',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                               ),
                             ),
 
@@ -304,23 +313,42 @@ class _LoginScreenState extends State<LoginScreen> {
                                 Text(
                                   l.noAccount,
                                   style: TextStyle(
-                                      color: scheme.onSurfaceVariant),
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
                                 TextButton(
-                                  onPressed: isLoading
-                                      ? null
-                                      : () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                        const SignupScreen(),
-                                      ),
-                                    );
-                                  },
+                                  onPressed:
+                                      isLoading
+                                          ? null
+                                          : () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder:
+                                                    (_) => const SignupScreen(),
+                                              ),
+                                            );
+                                          },
                                   child: const Text('Create one'),
                                 ),
                               ],
+                            ),
+                            TextButton.icon(
+                              onPressed:
+                                  isLoading
+                                      ? null
+                                      : () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder:
+                                                (_) =>
+                                                    const DoctorRegistrationScreen(),
+                                          ),
+                                        );
+                                      },
+                              icon: const Icon(Icons.medical_services_outlined),
+                              label: const Text('Register as doctor'),
                             ),
                           ],
                         ),

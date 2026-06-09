@@ -1,21 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+
 import '../services/service_locator.dart';
 
-/// InheritedWidget that makes the [ServiceLocator] available to every widget
-/// in the tree via `ServiceScope.of(context)`.
-class ServiceScope extends InheritedWidget {
-  final ServiceLocator locator;
+/// Stable app-level holder for [ServiceLocator].
+/// It is intentionally not a widget or inherited scope.
+class ServiceScope {
+  static ServiceLocator? _current;
 
-  const ServiceScope({
-    super.key,
-    required this.locator,
-    required super.child,
-  });
+  static void setLocator(ServiceLocator locator) => _current = locator;
 
-  static ServiceLocator of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ServiceScope>()!.locator;
+  static ServiceLocator of(BuildContext context) => read(context);
 
-  @override
-  bool updateShouldNotify(ServiceScope oldWidget) =>
-      locator != oldWidget.locator;
+  static ServiceLocator read(BuildContext context) {
+    final locator = _current;
+    assert(locator != null, 'ServiceScope locator is not initialized.');
+    return locator!;
+  }
 }

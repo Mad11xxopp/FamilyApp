@@ -36,11 +36,19 @@ class RoleService {
     required String uid,
     required String name,
     required FamilyRole role,
+    String? firstName,
+    String? lastName,
+    int? birthYear,
+    String? phone,
     String? email,
   }) async {
     final member = FamilyMember(
       uid: uid,
       name: name,
+      firstName: firstName,
+      lastName: lastName,
+      birthYear: birthYear,
+      phone: phone,
       role: role,
       email: email,
     );
@@ -50,9 +58,7 @@ class RoleService {
   }
 
   /// Load or check if member exists. Returns true if member already registered.
-  Future<bool> ensureMemberLoaded({
-    required String uid,
-  }) async {
+  Future<bool> ensureMemberLoaded({required String uid}) async {
     await loadMember(uid);
     return _currentMember != null;
   }
@@ -65,11 +71,10 @@ class RoleService {
 
   /// Update a member's role (admin only).
   Future<void> updateMemberRole(int memberId, FamilyRole newRole) async {
-    await _db.update(
-      'family_members',
-      {'role': newRole.name, 'updated_at': DateTime.now().toIso8601String()},
-      id: memberId,
-    );
+    await _db.update('family_members', {
+      'role': newRole.name,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, id: memberId);
     // Refresh current member if it was changed.
     if (_currentMember?.id == memberId) {
       _currentMember = _currentMember!.copyWith(role: newRole);

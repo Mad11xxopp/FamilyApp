@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../widgets/service_scope.dart';
@@ -33,31 +35,53 @@ class _JoinFamilyScreenState extends State<JoinFamilyScreen> {
       return;
     }
 
-    setState(() { _saving = true; _error = null; });
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     try {
-      final locator = ServiceScope.of(context);
+      final locator = ServiceScope.read(context);
       final family = await locator.familyService.joinFamily(
         code: code,
         uid: widget.uid,
         role: widget.role,
         userName: widget.userName,
+        birthYear: locator.roles.currentMember?.birthYear,
       );
 
       if (!mounted) return;
 
       if (family == null) {
-        setState(() { _error = 'No family found with that code'; _saving = false; });
+        setState(() {
+          _error = 'No family found with that code';
+          _saving = false;
+        });
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Joined ${family.name}!')),
-      );
+      final member = locator.roles.currentMember;
+      if (member != null) {
+        unawaited(
+          locator.backendAccountService.linkCurrentUserToFamily(
+            member: member.copyWith(familyId: family.id),
+            familyCode: family.familyCode,
+            familyName: family.name,
+          ),
+        );
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Joined ${family.name}!')));
       widget.onComplete();
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = e.toString(); _saving = false; });
+      setState(() {
+        _error = e.toString();
+        _saving = false;
+      });
     }
   }
 
@@ -87,8 +111,8 @@ class _JoinFamilyScreenState extends State<JoinFamilyScreen> {
               Text(
                 'Join a Family',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
@@ -119,19 +143,34 @@ class _JoinFamilyScreenState extends State<JoinFamilyScreen> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(_error!, style: TextStyle(color: scheme.error), textAlign: TextAlign.center),
+                Text(
+                  _error!,
+                  style: TextStyle(color: scheme.error),
+                  textAlign: TextAlign.center,
+                ),
               ],
               const Spacer(),
               SizedBox(
                 height: 50,
                 child: FilledButton(
                   onPressed: _saving ? null : _join,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 22, height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
-                        )
-                      : const Text('Join Family', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  child:
+                      _saving
+                          ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                          : const Text(
+                            'Join Family',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                 ),
               ),
             ],

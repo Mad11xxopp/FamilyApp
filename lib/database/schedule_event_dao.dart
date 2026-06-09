@@ -1,5 +1,3 @@
-import 'package:sqflite/sqflite.dart';
-
 import '../models/schedule_event.dart';
 import 'db_helper.dart';
 
@@ -46,10 +44,7 @@ class ScheduleEventDao {
 
   /// Return every event, ordered by date then time.
   Future<List<ScheduleEvent>> fetchAll() async {
-    final rows = await _db.queryAll(
-      table,
-      orderBy: 'date ASC, time ASC',
-    );
+    final rows = await _db.queryAll(table, orderBy: 'date ASC, time ASC');
     return rows.map(ScheduleEvent.fromMap).toList();
   }
 
@@ -81,9 +76,15 @@ class ScheduleEventDao {
 
   /// Return events within an inclusive date range [from] .. [to].
   Future<List<ScheduleEvent>> fetchByDateRange(
-      DateTime from, DateTime to) async {
+    DateTime from,
+    DateTime to,
+  ) async {
     final start = DateTime(from.year, from.month, from.day);
-    final end = DateTime(to.year, to.month, to.day).add(const Duration(days: 1));
+    final end = DateTime(
+      to.year,
+      to.month,
+      to.day,
+    ).add(const Duration(days: 1));
     final rows = await _db.queryAll(
       table,
       where: 'date >= ? AND date < ?',
@@ -129,8 +130,7 @@ class ScheduleEventDao {
   // ─── Insert ────────────────────────────────────────────────────────────────
 
   /// Insert a new event and return the auto-generated row id.
-  Future<int> insert(ScheduleEvent event) =>
-      _db.insert(table, event.toMap());
+  Future<int> insert(ScheduleEvent event) => _db.insert(table, event.toMap());
 
   // ─── Update ────────────────────────────────────────────────────────────────
 
@@ -143,8 +143,7 @@ class ScheduleEventDao {
   // ─── Delete ────────────────────────────────────────────────────────────────
 
   /// Delete the event with the given [id].
-  Future<void> delete(int id) =>
-      _db.delete(table, id: id).then((_) {});
+  Future<void> delete(int id) => _db.delete(table, id: id).then((_) {});
 
   /// Delete every event in the table (useful for testing or full reset).
   Future<void> deleteAll() async {

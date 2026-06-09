@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../models/child.dart';
 import '../models/health_record.dart';
-import '../services/health_service.dart' show HealthService, ChildHealthData, MedicationInfo, DoctorNoteSummary;
+import '../services/health_service.dart'
+    show HealthService, ChildHealthData, MedicationInfo;
 import '../services/role_service.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/service_scope.dart';
 import 'add_edit_health_record_screen.dart';
+import 'emergency_health_card_screen.dart';
 
 /// Detail screen for a single child's health profile.
 ///
@@ -85,6 +87,7 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
       });
     }
     try {
+      await _healthService.syncSharedMedicalProfileForChild(widget.childId);
       final data = await _healthService.loadChildHealth(widget.childId);
       if (mounted) {
         setState(() {
@@ -98,7 +101,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
         if (_data != null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(AppLocalizations.of(context)!.refreshFailed(e.toString())),
+              content: Text(
+                AppLocalizations.of(context)!.refreshFailed(e.toString()),
+              ),
               backgroundColor: Colors.orange,
             ),
           );
@@ -125,9 +130,14 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
     final result = await Navigator.push<HealthRecord>(
       context,
       MaterialPageRoute(
-        builder: (_) => existing != null
-            ? AddEditHealthRecordScreen(existing: existing)
-            : AddEditHealthRecordScreen(childId: widget.childId),
+        builder:
+            (_) =>
+                existing != null
+                    ? AddEditHealthRecordScreen(existing: existing)
+                    : AddEditHealthRecordScreen(
+                      childId: widget.childId,
+                      initialType: type,
+                    ),
       ),
     );
 
@@ -168,8 +178,7 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child:
-                  Text(l.delete, style: const TextStyle(color: Colors.red)),
+              child: Text(l.delete, style: const TextStyle(color: Colors.red)),
             ),
           ],
         );
@@ -194,7 +203,8 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
     if (_data == null) return;
     setState(() {
       _data = _data!.copyWith(
-        records: _data!.records.map((r) => r.id == old.id ? updated : r).toList(),
+        records:
+            _data!.records.map((r) => r.id == old.id ? updated : r).toList(),
       );
     });
   }
@@ -203,8 +213,18 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   String _shortMonth(int m) => _months[(m - 1).clamp(0, 11)];
@@ -215,8 +235,25 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_data?.child.name ?? AppLocalizations.of(context)!.childHealth),
+        title: Text(
+          _data?.child.name ?? AppLocalizations.of(context)!.childHealth,
+        ),
         backgroundColor: Colors.teal,
+        actions: [
+          IconButton(
+            tooltip: 'Emergency card',
+            icon: const Icon(Icons.emergency),
+            onPressed:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (_) =>
+                            EmergencyHealthCardScreen(childId: widget.childId),
+                  ),
+                ),
+          ),
+        ],
       ),
       body: _buildBody(),
     );
@@ -234,8 +271,10 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
           children: [
             const Icon(Icons.error_outline, size: 48, color: Colors.red),
             const SizedBox(height: 12),
-            Text(AppLocalizations.of(context)!.failedToLoadHealth,
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              AppLocalizations.of(context)!.failedToLoadHealth,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(_error!, style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 16),
@@ -299,22 +338,25 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  AppLocalizations.of(context)!.ageGender(child.age, child.gender),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Colors.white70,
-                  ),
+                  AppLocalizations.of(
+                    context,
+                  )!.ageGender(child.age, child.gender),
+                  style: const TextStyle(fontSize: 14, color: Colors.white70),
                 ),
                 const SizedBox(height: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white24,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    AppLocalizations.of(context)!.healthRecordsCount(_data!.records.length),
+                    AppLocalizations.of(
+                      context,
+                    )!.healthRecordsCount(_data!.records.length),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -327,7 +369,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                 if (_data!.vaccinations.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.green.withAlpha(60),
                       borderRadius: BorderRadius.circular(12),
@@ -335,8 +379,11 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.vaccines,
-                            size: 14, color: Colors.white),
+                        const Icon(
+                          Icons.vaccines,
+                          size: 14,
+                          color: Colors.white,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           '${_data!.vaccinations.length} ${AppLocalizations.of(context)!.vaccinations.toLowerCase()}',
@@ -355,7 +402,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.blue.withAlpha(60),
                         borderRadius: BorderRadius.circular(12),
@@ -363,8 +412,11 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.medication,
-                              size: 14, color: Colors.white),
+                          const Icon(
+                            Icons.medication,
+                            size: 14,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '${_data!.medications.length} ${AppLocalizations.of(context)!.medications.toLowerCase()}',
@@ -384,7 +436,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.purple.withAlpha(60),
                         borderRadius: BorderRadius.circular(12),
@@ -392,8 +446,11 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.note_alt,
-                              size: 14, color: Colors.white),
+                          const Icon(
+                            Icons.note_alt,
+                            size: 14,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '${_data!.doctorNotes.length} ${AppLocalizations.of(context)!.doctorNotes.toLowerCase()}',
@@ -437,11 +494,12 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(16),
               ),
-              onTap: () =>
-                  setState(() => _expanded[type] = !isExpanded),
+              onTap: () => setState(() => _expanded[type] = !isExpanded),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     CircleAvatar(
@@ -467,9 +525,7 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                         onPressed: () => _openRecordForm(type),
                       ),
                     Icon(
-                      isExpanded
-                          ? Icons.expand_less
-                          : Icons.expand_more,
+                      isExpanded ? Icons.expand_less : Icons.expand_more,
                       color: Colors.grey,
                     ),
                   ],
@@ -480,9 +536,10 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
             AnimatedCrossFade(
               firstChild: const SizedBox.shrink(),
               secondChild: _buildSectionBody(type, records),
-              crossFadeState: isExpanded
-                  ? CrossFadeState.showSecond
-                  : CrossFadeState.showFirst,
+              crossFadeState:
+                  isExpanded
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
               duration: const Duration(milliseconds: 250),
             ),
           ],
@@ -491,8 +548,7 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
     );
   }
 
-  Widget _buildSectionBody(
-      HealthRecordType type, List<HealthRecord> records) {
+  Widget _buildSectionBody(HealthRecordType type, List<HealthRecord> records) {
     if (records.isEmpty) {
       final l = AppLocalizations.of(context)!;
       final labels = _sectionLabels(l);
@@ -527,9 +583,15 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
       children: [
         const Divider(height: 1),
         ...records.map((r) {
-          if (type == HealthRecordType.vaccination) return _buildVaccinationTile(r);
-          if (type == HealthRecordType.medication) return _buildMedicationTile(r);
-          if (type == HealthRecordType.doctorNote) return _buildDoctorNoteTile(r);
+          if (type == HealthRecordType.vaccination) {
+            return _buildVaccinationTile(r);
+          }
+          if (type == HealthRecordType.medication) {
+            return _buildMedicationTile(r);
+          }
+          if (type == HealthRecordType.doctorNote) {
+            return _buildDoctorNoteTile(r);
+          }
           return _buildRecordTile(type, r);
         }),
         const SizedBox(height: 4),
@@ -552,13 +614,17 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
   }
 
   Widget _buildHealthChip(
-      HealthRecordType type, HealthRecord record, Color color) {
+    HealthRecordType type,
+    HealthRecord record,
+    Color color,
+  ) {
     final hasDesc = record.description.isNotEmpty;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: _canUpdate ? () => _openRecordForm(type, existing: record) : null,
+        onTap:
+            _canUpdate ? () => _openRecordForm(type, existing: record) : null,
         onLongPress: _canEdit ? () => _deleteRecord(record) : null,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 220),
@@ -588,15 +654,13 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (hasDesc) ...[                      const SizedBox(height: 1),
+                    if (hasDesc) ...[
+                      const SizedBox(height: 1),
                       Text(
                         record.description,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 11, color: Colors.grey[600]),
                       ),
                     ],
                   ],
@@ -613,11 +677,7 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
     final color = _sectionColors[type]!;
 
     Widget tile = ListTile(
-      leading: Icon(
-        _sectionIcons[type],
-        color: color,
-        size: 22,
-      ),
+      leading: Icon(_sectionIcons[type], color: color, size: 22),
       title: Text(
         record.title,
         style: const TextStyle(fontWeight: FontWeight.w600),
@@ -648,8 +708,7 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
             IconButton(
               icon: Icon(Icons.edit_outlined, color: Colors.teal[300]),
               tooltip: 'Edit',
-              onPressed: () =>
-                  _openRecordForm(type, existing: record),
+              onPressed: () => _openRecordForm(type, existing: record),
             ),
           if (_canEdit)
             IconButton(
@@ -692,17 +751,17 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
     Widget card = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Card(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         elevation: 1,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: _canUpdate
-              ? () => _openRecordForm(
+          onTap:
+              _canUpdate
+                  ? () => _openRecordForm(
                     HealthRecordType.medication,
                     existing: record,
                   )
-              : null,
+                  : null,
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Row(
@@ -715,8 +774,11 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                     color: Colors.blue.withAlpha(30),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.medication,
-                      color: Colors.blue, size: 24),
+                  child: const Icon(
+                    Icons.medication,
+                    color: Colors.blue,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 // Name + dosage / frequency
@@ -743,10 +805,7 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                                 info.dosage,
                               ),
                             if (hasFrequency)
-                              _medicationChip(
-                                Icons.schedule,
-                                info.frequency,
-                              ),
+                              _medicationChip(Icons.schedule, info.frequency),
                           ],
                         ),
                       ],
@@ -757,7 +816,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: Colors.grey[600], fontSize: 13),
+                            color: Colors.grey[600],
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ],
@@ -838,16 +899,18 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
             Expanded(
               child: Card(
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 elevation: 1,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: _canUpdate
-                      ? () => _openRecordForm(
+                  onTap:
+                      _canUpdate
+                          ? () => _openRecordForm(
                             HealthRecordType.doctorNote,
                             existing: record,
                           )
-                      : null,
+                          : null,
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Row(
@@ -860,8 +923,11 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                             color: Colors.purple.withAlpha(30),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.note_alt,
-                              color: Colors.purple, size: 24),
+                          child: const Icon(
+                            Icons.note_alt,
+                            color: Colors.purple,
+                            size: 24,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         // Title + description
@@ -896,7 +962,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                         if (record.date != null)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.purple.withAlpha(25),
                               borderRadius: BorderRadius.circular(10),
@@ -935,9 +1003,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
               ),
             ),
           ],
-          ),
         ),
-      );
+      ),
+    );
 
     if (_canEdit) {
       card = Dismissible(
@@ -966,17 +1034,17 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
     Widget card = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Card(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         elevation: 1,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: _canUpdate
-              ? () => _openRecordForm(
+          onTap:
+              _canUpdate
+                  ? () => _openRecordForm(
                     HealthRecordType.vaccination,
                     existing: record,
                   )
-              : null,
+                  : null,
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Row(
@@ -989,8 +1057,11 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                     color: Colors.green.withAlpha(30),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.vaccines,
-                      color: Colors.green, size: 24),
+                  child: const Icon(
+                    Icons.vaccines,
+                    color: Colors.green,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 // Name + notes
@@ -1012,7 +1083,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: Colors.grey[600], fontSize: 13),
+                            color: Colors.grey[600],
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ],
@@ -1023,7 +1096,9 @@ class _ChildHealthDetailScreenState extends State<ChildHealthDetailScreen> {
                 if (record.date != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.green.withAlpha(25),
                       borderRadius: BorderRadius.circular(10),

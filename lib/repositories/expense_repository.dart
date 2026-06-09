@@ -5,13 +5,25 @@ class ExpenseRepository {
   final DBHelper _db;
   ExpenseRepository(this._db);
 
-  Future<int> add(Expense expense) =>
-      _db.insert('expenses', expense.toMap());
+  Future<int> add(Expense expense) => _db.insert('expenses', expense.toMap());
 
   /// Returns all non-deleted expenses (offline-first: excludes soft-deleted).
   Future<List<Expense>> getAll() async {
-    final rows = await _db.queryAll('expenses',
-        where: "sync_status != 'deleted'", orderBy: 'date DESC');
+    final rows = await _db.queryAll(
+      'expenses',
+      where: "sync_status != 'deleted'",
+      orderBy: 'date DESC',
+    );
+    return rows.map(Expense.fromMap).toList();
+  }
+
+  Future<List<Expense>> getByFamilyId(int familyId) async {
+    final rows = await _db.queryAll(
+      'expenses',
+      where: "family_id = ? AND sync_status != 'deleted'",
+      whereArgs: [familyId],
+      orderBy: 'date DESC',
+    );
     return rows.map(Expense.fromMap).toList();
   }
 
@@ -20,6 +32,19 @@ class ExpenseRepository {
       'expenses',
       where: "category = ? AND sync_status != 'deleted'",
       whereArgs: [category],
+      orderBy: 'date DESC',
+    );
+    return rows.map(Expense.fromMap).toList();
+  }
+
+  Future<List<Expense>> getByCategoryInFamily(
+    String category,
+    int familyId,
+  ) async {
+    final rows = await _db.queryAll(
+      'expenses',
+      where: "family_id = ? AND category = ? AND sync_status != 'deleted'",
+      whereArgs: [familyId, category],
       orderBy: 'date DESC',
     );
     return rows.map(Expense.fromMap).toList();
@@ -51,8 +76,11 @@ class ExpenseRepository {
 
   /// Returns entries that need to be synced (pending or deleted).
   Future<List<Expense>> getPending() async {
-    final rows = await _db.queryAll('expenses',
-        where: "sync_status != 'synced'", orderBy: 'updated_at DESC');
+    final rows = await _db.queryAll(
+      'expenses',
+      where: "sync_status != 'synced'",
+      orderBy: 'updated_at DESC',
+    );
     return rows.map(Expense.fromMap).toList();
   }
 
@@ -75,8 +103,7 @@ class ExpenseRepository {
   /// Hard-deletes all soft-deleted entries that have been synced to the remote.
   Future<void> purgeSynced() async {
     final db = await _db.database;
-    await db.delete('expenses',
-        where: "sync_status = 'deleted'");
+    await db.delete('expenses', where: "sync_status = 'deleted'");
   }
 
   Future<List<Expense>> updatedSince(DateTime since) async {

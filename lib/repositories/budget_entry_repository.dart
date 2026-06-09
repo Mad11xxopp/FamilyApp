@@ -22,8 +22,17 @@ class BudgetEntryRepository {
   // ---------------------------------------------------------------------------
 
   Future<List<BudgetEntry>> getAll() async {
-    final rows =
-        await _db.queryAll('budget_entries', orderBy: 'date DESC');
+    final rows = await _db.queryAll('budget_entries', orderBy: 'date DESC');
+    return rows.map(BudgetEntry.fromMap).toList();
+  }
+
+  Future<List<BudgetEntry>> getByFamilyId(int familyId) async {
+    final rows = await _db.queryAll(
+      'budget_entries',
+      where: 'family_id = ?',
+      whereArgs: [familyId],
+      orderBy: 'date DESC',
+    );
     return rows.map(BudgetEntry.fromMap).toList();
   }
 
@@ -39,6 +48,11 @@ class BudgetEntryRepository {
 
   Future<double> totalAllocated() async {
     final all = await getAll();
+    return all.fold<double>(0.0, (sum, e) => sum + e.allocatedAmount);
+  }
+
+  Future<double> totalAllocatedForFamily(int familyId) async {
+    final all = await getByFamilyId(familyId);
     return all.fold<double>(0.0, (sum, e) => sum + e.allocatedAmount);
   }
 

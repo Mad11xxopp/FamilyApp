@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../widgets/service_scope.dart';
@@ -30,22 +32,38 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
       return;
     }
 
-    setState(() { _saving = true; _error = null; });
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     try {
-      final locator = ServiceScope.of(context);
+      final locator = ServiceScope.read(context);
       final family = await locator.familyService.createFamily(
         name: name,
         creatorUid: widget.uid,
       );
+      final member = locator.roles.currentMember;
       if (!mounted) return;
       setState(() {
         _generatedCode = family.familyCode;
         _saving = false;
       });
+      if (member != null) {
+        unawaited(
+          locator.backendAccountService.linkCurrentUserToFamily(
+            member: member.copyWith(familyId: family.id),
+            familyCode: family.familyCode,
+            familyName: family.name,
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = e.toString(); _saving = false; });
+      setState(() {
+        _error = e.toString();
+        _saving = false;
+      });
     }
   }
 
@@ -67,61 +85,76 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: _generatedCode != null
-              ? _SuccessView(
-                  code: _generatedCode!,
-                  onContinue: widget.onComplete,
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(Icons.family_restroom, size: 64, color: scheme.primary),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Create Your Family',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
+          child:
+              _generatedCode != null
+                  ? _SuccessView(
+                    code: _generatedCode!,
+                    onContinue: widget.onComplete,
+                  )
+                  : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Icon(
+                        Icons.family_restroom,
+                        size: 64,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Create Your Family',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Give your family a name. You\'ll get an invite code\nthat other members can use to join.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                      const SizedBox(height: 32),
+                      TextField(
+                        controller: _nameController,
+                        decoration: InputDecoration(
+                          labelText: 'Family Name',
+                          hintText: 'e.g. The Smiths',
+                          prefixIcon: const Icon(Icons.group),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Give your family a name. You\'ll get an invite code\nthat other members can use to join.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                    const SizedBox(height: 32),
-                    TextField(
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        labelText: 'Family Name',
-                        hintText: 'e.g. The Smiths',
-                        prefixIcon: const Icon(Icons.group),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textCapitalization: TextCapitalization.words,
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(_error!, style: TextStyle(color: scheme.error)),
+                      ],
+                      const Spacer(),
+                      SizedBox(
+                        height: 50,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _create,
+                          child:
+                              _saving
+                                  ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                  : const Text(
+                                    'Create Family',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                         ),
                       ),
-                      textCapitalization: TextCapitalization.words,
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(_error!, style: TextStyle(color: scheme.error)),
                     ],
-                    const Spacer(),
-                    SizedBox(
-                      height: 50,
-                      child: FilledButton(
-                        onPressed: _saving ? null : _create,
-                        child: _saving
-                            ? const SizedBox(
-                                width: 22, height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
-                              )
-                            : const Text('Create Family', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
         ),
       ),
     );
@@ -144,7 +177,9 @@ class _SuccessView extends StatelessWidget {
         const SizedBox(height: 20),
         Text(
           'Family Created!',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
         const Text(
@@ -190,7 +225,10 @@ class _SuccessView extends StatelessWidget {
           width: double.infinity,
           child: FilledButton(
             onPressed: onContinue,
-            child: const Text('Continue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            child: const Text(
+              'Continue',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
           ),
         ),
       ],

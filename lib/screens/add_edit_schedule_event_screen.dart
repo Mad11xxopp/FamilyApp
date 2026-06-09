@@ -42,7 +42,9 @@ class _AddEditScheduleEventScreenState
 
   String? get _timeError {
     if (!_submitted) return null;
-    return _selectedTime == null ? AppLocalizations.of(context)!.pleaseSelectTime : null;
+    return _selectedTime == null
+        ? AppLocalizations.of(context)!.pleaseSelectTime
+        : null;
   }
 
   String? get _participantsError {
@@ -71,12 +73,14 @@ class _AddEditScheduleEventScreenState
 
     _selectedDate = ev?.date ?? widget.initialDate ?? DateTime.now();
     _selectedTime = _parseTime(ev?.time);
-    _selectedCategory =
-        ev?.category ?? ScheduleEvent.categories.first;
+    _selectedCategory = ev?.category ?? ScheduleEvent.categories.first;
 
     if (ev?.childName != null && ev!.childName!.isNotEmpty) {
       _participants.addAll(
-        ev.childName!.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty),
+        ev.childName!
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty),
       );
     }
   }
@@ -129,7 +133,11 @@ class _AddEditScheduleEventScreenState
     if (name.isEmpty) return;
     if (_participants.any((p) => p.toLowerCase() == name.toLowerCase())) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context)!.participantAlreadyAdded(name))),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.participantAlreadyAdded(name),
+          ),
+        ),
       );
       return;
     }
@@ -151,8 +159,7 @@ class _AddEditScheduleEventScreenState
     final event = ScheduleEvent(
       id: widget.event?.id,
       title: _titleCtrl.text.trim(),
-      description:
-          _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
+      description: _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
       date: _selectedDate,
       time: _formatTime(_selectedTime!),
       childName: _participants.join(', '),
@@ -174,9 +181,7 @@ class _AddEditScheduleEventScreenState
     final l = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing ? l.editEvent : l.newEvent),
-      ),
+      appBar: AppBar(title: Text(_isEditing ? l.editEvent : l.newEvent)),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -228,9 +233,12 @@ class _AddEditScheduleEventScreenState
               const SizedBox(height: 24),
 
               // ── Date & Time ────────────────────────────────────────
-              Text(l.dateTime,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(color: colorScheme.primary)),
+              Text(
+                l.dateTime,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -245,9 +253,10 @@ class _AddEditScheduleEventScreenState
                   Expanded(
                     child: _InfoTile(
                       icon: Icons.access_time,
-                      label: _selectedTime != null
-                          ? _selectedTime!.format(context)
-                          : l.setTime,
+                      label:
+                          _selectedTime != null
+                              ? _selectedTime!.format(context)
+                              : l.setTime,
                       onTap: _pickTime,
                       hasError: _timeError != null,
                     ),
@@ -259,26 +268,30 @@ class _AddEditScheduleEventScreenState
                   padding: const EdgeInsets.only(top: 6, left: 4),
                   child: Text(
                     _timeError!,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.error),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.error,
+                    ),
                   ),
                 ),
               const SizedBox(height: 24),
 
               // ── Category ───────────────────────────────────────────
               DropdownButtonFormField<String>(
-                value: _selectedCategory,
+                initialValue: _selectedCategory,
                 decoration: InputDecoration(
                   labelText: l.category,
                   prefixIcon: const Icon(Icons.category),
                   border: const OutlineInputBorder(),
                 ),
-                items: ScheduleEvent.categories
-                    .map((c) => DropdownMenuItem(
-                          value: c,
-                          child: Text(c[0].toUpperCase() + c.substring(1)),
-                        ))
-                    .toList(),
+                items:
+                    ScheduleEvent.categories
+                        .map(
+                          (c) => DropdownMenuItem(
+                            value: c,
+                            child: Text(c[0].toUpperCase() + c.substring(1)),
+                          ),
+                        )
+                        .toList(),
                 onChanged: (v) {
                   if (v != null) setState(() => _selectedCategory = v);
                 },
@@ -286,9 +299,12 @@ class _AddEditScheduleEventScreenState
               const SizedBox(height: 24),
 
               // ── Participants ────────────────────────────────────────
-              Text(l.participants,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(color: colorScheme.primary)),
+              Text(
+                l.participants,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -300,12 +316,14 @@ class _AddEditScheduleEventScreenState
                         hintText: l.addAParticipant,
                         prefixIcon: const Icon(Icons.person_add_alt_1),
                         border: const OutlineInputBorder(),
-                        enabledBorder: _participantsError != null
-                            ? OutlineInputBorder(
-                                borderSide: BorderSide(
-                                    color: colorScheme.error),
-                              )
-                            : null,
+                        enabledBorder:
+                            _participantsError != null
+                                ? OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: colorScheme.error,
+                                  ),
+                                )
+                                : null,
                       ),
                       onSubmitted: (_) => _addParticipant(),
                     ),
@@ -322,8 +340,9 @@ class _AddEditScheduleEventScreenState
                   padding: const EdgeInsets.only(top: 6, left: 4),
                   child: Text(
                     _participantsError!,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.error),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.error,
+                    ),
                   ),
                 ),
               const SizedBox(height: 8),
@@ -399,13 +418,13 @@ class _InfoTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           child: Row(
             children: [
-              Icon(icon,
-                  size: 20,
-                  color: hasError ? colorScheme.error : colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(label, overflow: TextOverflow.ellipsis),
+              Icon(
+                icon,
+                size: 20,
+                color: hasError ? colorScheme.error : colorScheme.primary,
               ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
             ],
           ),
         ),

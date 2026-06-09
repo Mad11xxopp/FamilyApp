@@ -42,7 +42,8 @@ class _AddEditBudgetEntryScreenState extends State<AddEditBudgetEntryScreen> {
     final e = widget.entry;
     _titleCtrl = TextEditingController(text: e?.title ?? '');
     _amountCtrl = TextEditingController(
-        text: e != null ? e.allocatedAmount.toStringAsFixed(0) : '');
+      text: e != null ? e.allocatedAmount.toStringAsFixed(0) : '',
+    );
     _notesCtrl = TextEditingController(text: e?.notes ?? '');
     _selectedCategory = e?.category ?? BudgetService.defaultCategories.first;
     _selectedDate = e?.date ?? DateTime.now();
@@ -166,20 +167,21 @@ class _AddEditBudgetEntryScreenState extends State<AddEditBudgetEntryScreen> {
     final l = AppLocalizations.of(context)!;
     final discard = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(l.discardChanges),
-        content: Text(l.unsavedChangesConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.keepEditing),
+      builder:
+          (_) => AlertDialog(
+            title: Text(l.discardChanges),
+            content: Text(l.unsavedChangesConfirm),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l.keepEditing),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(l.discard),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.discard),
-          ),
-        ],
-      ),
     );
     return discard ?? false;
   }
@@ -216,12 +218,16 @@ class _AddEditBudgetEntryScreenState extends State<AddEditBudgetEntryScreen> {
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         if (await _onWillPop()) {
-          if (mounted) Navigator.pop(context);
+          if (context.mounted) Navigator.pop(context);
         }
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_isEditing ? AppLocalizations.of(context)!.editBudgetEntry : AppLocalizations.of(context)!.addBudgetEntry),
+          title: Text(
+            _isEditing
+                ? AppLocalizations.of(context)!.editBudgetEntry
+                : AppLocalizations.of(context)!.addBudgetEntry,
+          ),
           backgroundColor: Colors.teal,
           actions: [
             IconButton(
@@ -257,8 +263,9 @@ class _AddEditBudgetEntryScreenState extends State<AddEditBudgetEntryScreen> {
                 // ── Amount ─────────────────────────────────────────
                 TextFormField(
                   controller: _amountCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: AppLocalizations.of(context)!.amountLabel,
                     hintText: AppLocalizations.of(context)!.amountHint,
@@ -271,15 +278,18 @@ class _AddEditBudgetEntryScreenState extends State<AddEditBudgetEntryScreen> {
 
                 // ── Category ───────────────────────────────────────
                 DropdownButtonFormField<String>(
-                  value: _selectedCategory,
+                  initialValue: _selectedCategory,
                   decoration: InputDecoration(
                     labelText: AppLocalizations.of(context)!.categoryRequired,
                     prefixIcon: const Icon(Icons.category),
                     border: const OutlineInputBorder(),
                   ),
-                  items: BudgetService.defaultCategories
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
+                  items:
+                      BudgetService.defaultCategories
+                          .map(
+                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          )
+                          .toList(),
                   onChanged: (val) {
                     if (val != null) setState(() => _selectedCategory = val);
                   },
@@ -323,7 +333,11 @@ class _AddEditBudgetEntryScreenState extends State<AddEditBudgetEntryScreen> {
                 ElevatedButton.icon(
                   onPressed: _save,
                   icon: Icon(_isEditing ? Icons.save : Icons.add),
-                  label: Text(_isEditing ? AppLocalizations.of(context)!.saveChanges : AppLocalizations.of(context)!.addEntry),
+                  label: Text(
+                    _isEditing
+                        ? AppLocalizations.of(context)!.saveChanges
+                        : AppLocalizations.of(context)!.addEntry,
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.teal,
                     foregroundColor: Colors.white,

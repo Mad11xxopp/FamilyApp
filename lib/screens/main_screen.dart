@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
+
 import '../core/constants.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/service_scope.dart';
-import '../models/child.dart';
+import 'care_hub_screen.dart';
 import 'dashboard_screen.dart';
+import 'doctor_dashboard_screen.dart';
+import 'money_hub_screen.dart';
 import 'plan_screen.dart';
-import 'budget_screen.dart';
-import 'health_screen.dart';
-import 'settings_screen.dart';
-import 'family_dashboard_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -28,32 +27,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _seedIfNeeded() async {
-    final locator = ServiceScope.of(context);
-    final children = await locator.childRepo.getAll();
-    final familyId = locator.roles.currentMember?.familyId;
-
-    // Seed default children if DB is empty (first launch migration).
-    if (children.isEmpty) {
-      await locator.childRepo.add(Child(
-        name: 'Ali',
-        age: 6,
-        gender: 'Male',
-        photoUrl: 'assets/Kid1.jpeg',
-        medications: ['Vitamin D', 'Cough Syrup'],
-        illnesses: ['Allergy'],
-        familyId: familyId,
-      ));
-      await locator.childRepo.add(Child(
-        name: 'Sara',
-        age: 4,
-        gender: 'Female',
-        photoUrl: 'assets/Kid2.jpeg',
-        medications: [],
-        illnesses: [],
-        familyId: familyId,
-      ));
-    }
-    if (mounted) setState(() { _loading = false; });
+    if (mounted) setState(() => _loading = false);
   }
 
   @override
@@ -63,68 +37,68 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     final roles = ServiceScope.of(context).roles;
-    final l = AppLocalizations.of(context)!;
+    if (roles.currentRole == FamilyRole.doctor) {
+      return const DoctorDashboardScreen();
+    }
 
-    // Build tab list based on the current user's permissions.
+    final l = AppLocalizations.of(context)!;
+    final canSeeMoney =
+        roles.can(Permission.viewBudget) || roles.can(Permission.viewAllowance);
+    final canSeeCare =
+        roles.can(Permission.viewHealth) ||
+        roles.can(Permission.viewChores) ||
+        roles.can(Permission.viewPickupRoutes) ||
+        roles.can(Permission.viewEmergencyContacts);
+
     final tabs = <_Tab>[
-      // Dashboard is visible to everyone.
       _Tab(
         screen: const DashboardScreen(),
-        item: BottomNavigationBarItem(
-          icon: const Icon(Icons.dashboard), label: l.dashboard,
+        destination: NavigationDestination(
+          icon: const Icon(Icons.dashboard_outlined),
+          selectedIcon: const Icon(Icons.dashboard),
+          label: l.dashboard,
         ),
       ),
-      // Plan tab — requires viewSchedule.
       if (roles.can(Permission.viewSchedule))
         _Tab(
           screen: const PlanScreen(),
-          item: BottomNavigationBarItem(
-            icon: const Icon(Icons.calendar_month), label: l.plan,
+          destination: NavigationDestination(
+            icon: const Icon(Icons.calendar_month_outlined),
+            selectedIcon: const Icon(Icons.calendar_month),
+            label: l.plan,
           ),
         ),
-      // Budget tab — requires viewBudget.
-      if (roles.can(Permission.viewBudget))
-        _Tab(
-          screen: const BudgetScreen(),
-          item: BottomNavigationBarItem(
-            icon: const Icon(Icons.attach_money), label: l.budget,
+      if (canSeeMoney)
+        const _Tab(
+          screen: MoneyHubScreen(),
+          destination: NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_outlined),
+            selectedIcon: Icon(Icons.account_balance_wallet),
+            label: 'Деньги',
           ),
         ),
-      // Health tab — requires viewHealth.
-      if (roles.can(Permission.viewHealth))
-        _Tab(
-          screen: const HealthDashboardScreen(),
-          item: BottomNavigationBarItem(
-            icon: const Icon(Icons.health_and_safety), label: l.health,
+      if (canSeeCare)
+        const _Tab(
+          screen: CareHubScreen(),
+          destination: NavigationDestination(
+            icon: Icon(Icons.volunteer_activism_outlined),
+            selectedIcon: Icon(Icons.volunteer_activism),
+            label: 'Забота',
           ),
         ),
-      // Family tab — requires manageFamily.
-      if (roles.can(Permission.manageFamily))
-        _Tab(
-          screen: const FamilyDashboardScreen(),
-          item: const BottomNavigationBarItem(
-            icon: Icon(Icons.family_restroom), label: 'Family',
-          ),
-        ),
-      // Settings is always visible.
-      _Tab(
-        screen: const SettingsScreen(),
-        item: BottomNavigationBarItem(
-          icon: const Icon(Icons.settings), label: l.settings,
-        ),
-      ),
     ];
 
-    // Clamp index in case tabs shrunk after a role change.
     final safeIndex = index.clamp(0, tabs.length - 1);
 
     return Scaffold(
       body: tabs[safeIndex].screen,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: safeIndex,
-        onTap: (i) => setState(() => index = i),
-        type: BottomNavigationBarType.fixed,
-        items: tabs.map((t) => t.item).toList(),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: safeIndex,
+        onDestinationSelected: (i) => setState(() => index = i),
+        height: 68,
+        elevation: 3,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: tabs.map((t) => t.destination).toList(),
       ),
     );
   }
@@ -132,6 +106,7 @@ class _MainScreenState extends State<MainScreen> {
 
 class _Tab {
   final Widget screen;
-  final BottomNavigationBarItem item;
-  const _Tab({required this.screen, required this.item});
+  final NavigationDestination destination;
+
+  const _Tab({required this.screen, required this.destination});
 }

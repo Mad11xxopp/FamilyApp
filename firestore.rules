@@ -3,10 +3,77 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Family-scoped data: only authenticated users can read/write
-    // documents under their family's collection.
-    match /families/{familyCode}/{collection}/{docId} {
-      allow read, write: if request.auth != null;
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isFamilyMember(familyCode) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/families/$(familyCode)/members/$(request.auth.uid));
+    }
+
+    function memberRole(familyCode) {
+      return get(/databases/$(database)/documents/families/$(familyCode)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isFamilyCreator(familyCode) {
+      return signedIn()
+        && get(/databases/$(database)/documents/families/$(familyCode)).data.created_by == request.auth.uid;
+    }
+
+    function isFamilyAdmin(familyCode) {
+      return isFamilyMember(familyCode)
+        && memberRole(familyCode) in ['Admin', 'Parent', 'familyAdmin', 'parent'];
+    }
+
+    function familyExists(familyCode) {
+      return exists(/databases/$(database)/documents/families/$(familyCode));
+    }
+
+    function isAllowedMemberRole(role) {
+      return role in [
+        'Admin', 'Parent', 'Caregiver', 'Child', 'Doctor',
+        'familyAdmin', 'parent', 'caregiver', 'child', 'doctor'
+      ];
+    }
+
+    match /families/{familyCode} {
+      allow read: if isFamilyMember(familyCode);
+
+      // Bootstrap only: the creator may create the family document.
+      // After creation, writes require parent/admin membership.
+      allow create: if signedIn()
+        && request.resource.data.created_by == request.auth.uid;
+      allow update, delete: if isFamilyAdmin(familyCode);
+
+      match /members/{uid} {
+        allow read: if isFamilyMember(familyCode)
+          || (
+            signedIn()
+            && resource.data.uid == request.auth.uid
+          );
+
+        // Bootstrap: a signed-in user who knows a valid family code can create
+        // their own membership document. Later role changes stay admin-owned.
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && familyExists(familyCode)
+          && isAllowedMemberRole(request.resource.data.role);
+        allow update: if isFamilyAdmin(familyCode)
+          || (
+            signedIn()
+            && uid == request.auth.uid
+            && isFamilyMember(familyCode)
+            && request.resource.data.role == resource.data.role
+          );
+        allow delete: if isFamilyAdmin(familyCode);
+      }
+
+      // Family-scoped app data. A signed-in user must be a member of this family.
+      match /{collection}/{docId} {
+        allow read, write: if isFamilyMember(familyCode);
+      }
     }
 
     // Deny all other access by default.

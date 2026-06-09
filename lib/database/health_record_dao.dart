@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../models/health_record.dart';
+import '../services/local_crypto_service.dart';
 import 'db_helper.dart';
 
 /// Data-access object for the `health_records` table.
@@ -12,8 +13,10 @@ import 'db_helper.dart';
 /// vaccinations, and doctor notes.
 class HealthRecordDao {
   final DBHelper _db;
+  final LocalCryptoService _crypto;
 
-  HealthRecordDao(this._db);
+  HealthRecordDao(this._db, {LocalCryptoService? crypto})
+    : _crypto = crypto ?? LocalCryptoService.instance;
 
   // ─── Table definition ──────────────────────────────────────────────────────
 
@@ -45,11 +48,8 @@ class HealthRecordDao {
 
   /// All health records across every child, newest first.
   Future<List<HealthRecord>> fetchAll() async {
-    final rows = await _db.queryAll(
-      table,
-      orderBy: 'updated_at DESC',
-    );
-    return rows.map(HealthRecord.fromMap).toList();
+    final rows = await _db.queryAll(table, orderBy: 'updated_at DESC');
+    return _recordsFromRows(rows);
   }
 
   /// A single record by primary key, or `null` if not found.
@@ -61,7 +61,19 @@ class HealthRecordDao {
       limit: 1,
     );
     if (rows.isEmpty) return null;
-    return HealthRecord.fromMap(rows.first);
+    return _recordFromRow(rows.first);
+  }
+
+  /// A single record by the backend id stored in [HealthRecord.remoteId].
+  Future<HealthRecord?> fetchByRemoteId(String remoteId) async {
+    final rows = await _db.queryAll(
+      table,
+      where: 'remote_id = ?',
+      whereArgs: [remoteId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return _recordFromRow(rows.first);
   }
 
   /// Every record for a given child, newest first.
@@ -72,7 +84,7 @@ class HealthRecordDao {
       whereArgs: [childId],
       orderBy: 'updated_at DESC',
     );
-    return rows.map(HealthRecord.fromMap).toList();
+    return _recordsFromRows(rows);
   }
 
   /// Records for a child filtered by [type] (e.g. only allergies).
@@ -86,7 +98,7 @@ class HealthRecordDao {
       whereArgs: [childId, type.name],
       orderBy: 'updated_at DESC',
     );
-    return rows.map(HealthRecord.fromMap).toList();
+    return _recordsFromRows(rows);
   }
 
   /// Counts grouped by [HealthRecordType] for a single child.
@@ -112,7 +124,7 @@ class HealthRecordDao {
   /// Records updated after [since] — for a future sync service.
   Future<List<HealthRecord>> fetchUpdatedSince(DateTime since) async {
     final rows = await _db.queryUpdatedSince(table, since);
-    return rows.map(HealthRecord.fromMap).toList();
+    return _recordsFromRows(rows);
   }
 
   // ─── Sync helpers ──────────────────────────────────────────────────────────
@@ -124,7 +136,7 @@ class HealthRecordDao {
       where: "sync_status = 'pending' OR sync_status = 'failed'",
       orderBy: 'updated_at ASC',
     );
-    return rows.map(HealthRecord.fromMap).toList();
+    return _recordsFromRows(rows);
   }
 
   /// Number of records waiting to be synced.
@@ -141,7 +153,10 @@ class HealthRecordDao {
     final db = await _db.database;
     await db.update(
       table,
-      {'sync_status': SyncStatus.synced.name, if (remoteId != null) 'remote_id': remoteId},
+      {
+        'sync_status': SyncStatus.synced.name,
+        if (remoteId != null) 'remote_id': remoteId,
+      },
       where: 'id = ?',
       whereArgs: [localId],
     );
@@ -173,16 +188,20 @@ class HealthRecordDao {
   // ─── Insert ────────────────────────────────────────────────────────────────
 
   /// Insert a new health record and return the auto-generated row id.
-  Future<int> insert(HealthRecord record) =>
-      _db.insert(table, record.toMap());
+  Future<int> insert(HealthRecord record) async =>
+      _db.insert(table, await _toStorageMap(record));
 
   /// Insert multiple records in a single transaction (e.g. seed data).
   Future<void> insertAll(List<HealthRecord> records) async {
     final db = await _db.database;
+    final rows = await Future.wait(records.map(_toStorageMap));
     await db.transaction((txn) async {
-      for (final r in records) {
-        await txn.insert(table, r.toMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+      for (final row in rows) {
+        await txn.insert(
+          table,
+          row,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
@@ -192,14 +211,15 @@ class HealthRecordDao {
   /// Update an existing record. The record must have a non-null [id].
   Future<void> update(HealthRecord record) {
     assert(record.id != null, 'Cannot update a record without an id');
-    return _db.update(table, record.toMap(), id: record.id!).then((_) {});
+    return _toStorageMap(
+      record,
+    ).then((row) => _db.update(table, row, id: record.id!)).then((_) {});
   }
 
   // ─── Delete ────────────────────────────────────────────────────────────────
 
   /// Delete a single record by its primary key.
-  Future<void> delete(int id) =>
-      _db.delete(table, id: id).then((_) {});
+  Future<void> delete(int id) => _db.delete(table, id: id).then((_) {});
 
   /// Delete every health record for a given child.
   Future<void> deleteByChild(int childId) async {
@@ -212,4 +232,26 @@ class HealthRecordDao {
     final db = await _db.database;
     await db.delete(table);
   }
+
+  Future<Map<String, dynamic>> _toStorageMap(HealthRecord record) async {
+    final map = record.toMap();
+    map['title'] = await _crypto.encryptText(record.title);
+    map['description'] = await _crypto.encryptText(record.description);
+    return map;
+  }
+
+  Future<HealthRecord> _recordFromRow(Map<String, dynamic> row) async {
+    final decrypted = Map<String, dynamic>.from(row);
+    decrypted['title'] = await _crypto.decryptText(
+      (row['title'] as String?) ?? '',
+    );
+    decrypted['description'] = await _crypto.decryptText(
+      (row['description'] as String?) ?? '',
+    );
+    return HealthRecord.fromMap(decrypted);
+  }
+
+  Future<List<HealthRecord>> _recordsFromRows(
+    List<Map<String, dynamic>> rows,
+  ) => Future.wait(rows.map(_recordFromRow));
 }
